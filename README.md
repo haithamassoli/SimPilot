@@ -96,6 +96,28 @@ simpilot status                                         # pool, leases, queue, g
 `acquire` prints `SIMPILOT_UDID`, `SIMPILOT_TOKEN`, `SIMPILOT_DESTINATION`, `SIMPILOT_PROFILE`, `SIMPILOT_VALIDATION`
 (`static` / `runtime-pass` / `runtime-fail`) and `SIMPILOT_LEASE_EXPIRES`; `--json` gives everything.
 
+### Android with APKSim (experimental)
+
+Install [APKSim](https://apksim.dev/latest/installation/) separately on an Apple Silicon Mac with arm64 Node.js.
+Tested with APKSim 0.101.0. Python 3 is required for the static compatibility check.
+
+```sh
+simpilot android doctor
+simpilot android compat app-debug.apk
+simpilot android run --smoke app-debug.apk  # offline, headless, exits after the first frame
+simpilot android run app-debug.apk          # foreground window, Ctrl-C closes the session
+```
+
+Pass a local APK you trust. SimPilot makes a temporary copy and removes the session's app data and cache when
+it exits. One managed Android session can run at a time. Launches return 75 while the host is under critical memory
+pressure, when memory readings are unavailable, or when another managed Android session holds the slot.
+An optional `--timeout <seconds>` is forwarded to APKSim, with a default of 60 seconds for `--smoke`.
+The iOS pool has its own capacity. APKSim sessions launched outside SimPilot are not counted.
+
+A smoke pass verifies the first rendered frame. Use a standard Android emulator or a real device for release
+verification, especially Google Play Services, WebView and behavior on other Android versions.
+See [APKSim's compatibility limits](https://apksim.dev/latest/limitations/).
+
 ### Tasks
 
 | Task | Keeps (only if the project uses them) |

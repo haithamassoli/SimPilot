@@ -41,6 +41,11 @@ Pool
   simpilot agents install | uninstall | status | show [--file <path>]…
   simpilot compat [--udid <booted pool udid>]
 
+Android (optional APKSim backend)
+  simpilot android doctor [--json]
+  simpilot android compat [--json] <app.apk>
+  simpilot android run [--smoke] [--timeout <sec>] <app.apk>
+
 Profiles
   simpilot profile features | analyze <dir> | generate <dir>… | list | show <dir|id>
   simpilot profile resolve --project <dir> --task <t> [--features a,b] [--expand]
@@ -224,6 +229,10 @@ function printStatus(s) {
 }
 
 async function main() {
+  if (process.argv[2] === 'android') {
+    process.exitCode = await require('../lib/android').command(process.argv.slice(3));
+    return;
+  }
   const a = parse(process.argv.slice(2));
   const [cmd, sub, ...rest] = a._;
   if (!cmd || a.help || cmd === 'help') { console.log(USAGE); return; }
