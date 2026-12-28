@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { spawn, spawnSync } = require('node:child_process');
 const { once } = require('node:events');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
@@ -25,7 +26,12 @@ function fixture(t) {
     if (fs.readFileSync(args.at(-1), 'utf8') !== 'app bytes') process.exit(31);
     if (process.env.APKSIM_NOCACHE) process.exit(32);
     console.log(JSON.stringify({ args, state: process.env.APKSIM_HOME, standby: process.env.APKSIM_STANDBY }));
-    if (args.includes('--headless')) {
+    if (args.includes('--adb')) {
+      console.log('[apksim] control port 9 (fake)');
+      console.log('[apksim] adb device on localhost:5555 (emulator-5554: adb -s emulator-5554 shell)');
+      console.error('[apksim] first-frame            13 ms');
+      setInterval(() => {}, 1000);
+    } else if (args.includes('--headless')) {
       if (args[args.indexOf('--timeout') + 1] === '1') process.exit(124);
       if (args[args.indexOf('--timeout') + 1] !== '2') console.error('[apksim] first-frame            13 ms');
     } else {
@@ -39,7 +45,7 @@ function fixture(t) {
   const cmd = (args, extraEnv) => spawnSync(process.execPath, [cli, 'android', ...args], {
     env: { ...env, ...extraEnv }, encoding: 'utf8', timeout: 10000,
   });
-  return { apk, cmd, env };
+  return { apk, cmd, dir, env };
 }
 
 test('Android doctor and compatibility do not require an iOS pool', { skip: !appleSilicon }, t => {
@@ -93,4 +99,52 @@ test('Android launch defers on critical or unknown pressure and on a held slot',
   assert.deepEqual(await closed, [143, null]);
   assert.equal(fs.existsSync(state), false);
   assert.equal(cmd(['run', '--smoke', apk]).status, 0);
+});
+
+test('Android --t3 registers the display with the hub and lets the app be relaunched', { skip: !appleSilicon, timeout: 15000 }, async t => {
+  const { apk, dir, env } = fixture(t);
+  const bin = path.join(dir, 'bin');
+  const hubDir = path.join(dir, 'hub');
+  fs.mkdirSync(bin);
+  fs.mkdirSync(hubDir);
+  for (const tool of ['adb', 'ffmpeg']) fs.writeFileSync(path.join(bin, tool), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const requests = [];
+  const hub = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', chunk => { body += chunk; }).on('end', () => {
+      requests.push({ method: req.method, url: req.url, auth: req.headers.authorization, body: JSON.parse(body) });
+      res.end(JSON.stringify({ ok: true, inputSource: 'grpc' }));
+    });
+  }).listen(0, '127.0.0.1');
+  await once(hub, 'listening');
+  t.after(() => hub.close());
+  const { port } = hub.address();
+  fs.writeFileSync(path.join(hubDir, `server-${port}.json`), JSON.stringify({ pid: process.pid, token: 'example-hub-token', port }));
+
+  const child = spawn(process.execPath, [cli, 'android', 'run', '--t3', apk], {
+    env: { ...env, HOME: dir, PATH: `${bin}:${env.PATH}`, SIMPILOT_T3_HUB_DIR: hubDir }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const closed = once(child, 'close');
+  t.after(() => { if (child.exitCode === null && !child.signalCode) child.kill('SIGTERM'); });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', chunk => { stdout += chunk; });
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  while (!stderr.includes('ready in T3 Devices as emulator-5554')) {
+    assert.equal(child.exitCode, null, stderr);
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  const { args, state } = JSON.parse(stdout.split('\n')[0]);
+  assert.ok(!args.includes('--no-relaunch-on-exit'), 'APKSim refuses force-stop and install with this option');
+  assert.equal(args[args.indexOf('--control-bind') + 1], '127.0.0.1');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, 'PUT');
+  assert.match(requests[0].url, /device=emulator-5554$/);
+  assert.equal(requests[0].auth, 'Bearer example-hub-token');
+  const running = path.join(dir, '.android', 'avd', 'running');
+  assert.equal(fs.readdirSync(running).length, 1);
+  child.kill('SIGTERM');
+  assert.deepEqual(await closed, [143, null]);
+  assert.equal(fs.existsSync(state), false);
+  assert.deepEqual(fs.readdirSync(running), []);
 });

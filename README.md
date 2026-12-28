@@ -99,7 +99,7 @@ simpilot status                                         # pool, leases, queue, g
 ### Android with APKSim (experimental)
 
 Install [APKSim](https://apksim.dev/latest/installation/) separately on an Apple Silicon Mac with arm64 Node.js.
-Tested with APKSim 0.101.0. Python 3 is required for the static compatibility check.
+Tested with APKSim 0.109.0. Python 3 is required for the static compatibility check.
 
 ```sh
 simpilot android doctor
@@ -117,6 +117,20 @@ The iOS pool has its own capacity. APKSim sessions launched outside SimPilot are
 A smoke pass verifies the first rendered frame. Use a standard Android emulator or a real device for release
 verification, especially Google Play Services, WebView and behavior on other Android versions.
 See [APKSim's compatibility limits](https://apksim.dev/latest/limitations/).
+
+To display a session in T3 Code, open its local Devices panel and run:
+
+```sh
+simpilot android run --t3 app-debug.apk
+```
+
+This mode also requires `adb` and `ffmpeg` on `PATH`. Select the `apksim apksim_phone` entry with the printed
+`emulator-N` serial. SimPilot binds the display bridge to loopback and configures gRPC for that device in the running
+T3 Device Hub. Verified with APKSim 0.109.0, Expo Device Hub 0.26.1 and Agent Device 0.22.0: taps, scrolls, snapshots,
+ASCII text, relaunch and reinstall. The display streams APKSim's raw frames at up to 30 fps and stays open while the app
+restarts. If the raw feed is unavailable it falls back to about 4 screenshots per second. `ffmpeg` decodes those and
+the first image. Agent Device cannot type non-ASCII text here; use `adb -s emulator-N shell "input text '...'"`.
+In APKSim 0.109.0 `MediaPlayer.getPlaybackParams()` returns null, so an app that reads the playback speed can crash.
 
 ### Tasks
 
