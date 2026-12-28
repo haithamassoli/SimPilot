@@ -14,6 +14,8 @@ It waits in a FIFO queue when the pool is busy or memory is tight (exit 75 = try
 It prints `SIMPILOT_UDID`, `SIMPILOT_TOKEN`, `SIMPILOT_DESTINATION`. Use **only that UDID**, explicitly, everywhere:
 `xcodebuild -destination "id=<UDID>"`, `xcrun simctl … <UDID>`, `maestro --device <UDID>`, T3 `device_open deviceId=<UDID>`.
 Never use `booted` as a device name.
+You get an iPhone. For an iPad add `--device ipad` (to `acquire` or `run`), only when the test needs one: there may be
+a single iPad in the pool, and the command waits while another agent has it.
 
 **Keep the lease alive**: `simpilot heartbeat --token <TOKEN>` at least every 10 minutes during long work. A lease
 without heartbeats expires after 15 minutes (it is kept while xcodebuild/maestro/etc. are visibly using the simulator).

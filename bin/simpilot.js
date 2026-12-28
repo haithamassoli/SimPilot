@@ -26,7 +26,8 @@ const USAGE = `simpilot — shared iOS simulator pool with per-project, per-task
 
 Leases
   simpilot acquire  [--project <dir>] [--task <t>] [--features a,b] [--expand] [--profile builtin:<name>|<file>]
-                    [--owner <name>] [--owner-pid <pid>] [--ttl <sec>] [--allow-superset] [--no-wait] [--max-wait <sec>] [--slot <name>] [--json]
+                    [--owner <name>] [--owner-pid <pid>] [--ttl <sec>] [--allow-superset] [--no-wait] [--max-wait <sec>] [--device iphone|ipad]
+                    [--slot <name>] [--json]
   simpilot heartbeat --token <t> [--ttl <sec>]
   simpilot release  --token <t> [--shutdown]
   simpilot run      [acquire options] [--validate --bundle <id>] [--retry-on-profile-failure] [--shutdown] -- <command…>
@@ -93,9 +94,22 @@ function resolveReq(a, { expand = false, extraFeatures = [] } = {}) {
   return profiles.resolve({ project, task, features: [...new Set([...list(a.features), ...extraFeatures])] });
 }
 
-/** --slot <name|udid>: pin to one pool slot (debugging, data-preservation checks). Agents should not need it. */
+/**
+ * --device iphone|ipad: the kind of simulator (default iphone).
+ * --slot <name|udid>: pin to one pool slot (debugging, data-preservation checks). Agents should not need it.
+ */
 function withSlot(cfg, a, req) {
-  if (!a.slot) return req;
+  if (a.device !== undefined && !['iphone', 'ipad'].includes(a.device)) throw usage('--device must be iphone or ipad');
+  if (a.slot && a.device) throw usage('use either --device or --slot');
+  if (!a.slot) {
+    const kind = a.device || 'iphone';
+    let devs = null;
+    try { devs = host.devices(); } catch (e) { if (e.code !== 'observe') throw e; }   // acquire waits until simctl works
+    // fail now instead of waiting in the queue for a simulator that does not exist
+    const kinds = devs && devs.filter(d => cfg.pool.some(p => p.udid === d.udid)).map(d => d.kind);
+    if (kinds?.length && !kinds.includes(kind)) throw Object.assign(new Error(`the pool has no ${kind} simulator`), { exit: 4 });
+    return { ...req, deviceKind: kind };
+  }
   const s = cfg.pool.find(p => p.name === a.slot || p.udid === a.slot);
   if (!s) throw usage(`--slot ${a.slot} is not a pool slot`);
   return { ...req, pinUdid: s.udid };
@@ -219,7 +233,7 @@ function printStatus(s) {
   console.log(`booted ${s.capacity.booted}/${s.capacity.max} · pressure ${s.pressure.level} · available ${s.pressure.availPct}% · swap ${s.pressure.swapUsedMB} MB · boot gate ${g} · boot lock ${s.bootLock ? s.bootLock.owner : 'free'} · reconciler ${s.daemon.loaded ? 'loaded' : 'NOT loaded'}`);
   for (const x of s.slots) {
     const l = x.lease;
-    console.log(`  ${x.name.padEnd(10)} ${x.udid}  ${x.state.padEnd(11)} ${x.device.padEnd(8)} ${(x.profile || 'unknown').slice(0, 38).padEnd(38)}${x.validation && x.validation !== 'static' ? ` [${x.validation}]` : ''}`
+    console.log(`  ${x.name.padEnd(12)} ${x.udid}  ${(x.kind || '?').padEnd(6)} ${x.state.padEnd(11)} ${x.device.padEnd(8)} ${(x.profile || 'unknown').slice(0, 38).padEnd(38)}${x.validation && x.validation !== 'static' ? ` [${x.validation}]` : ''}`
       + (l ? `  lease:${l.owner} ${l.phase}${l.task ? ` task=${l.task}` : ''}${l.expiresInSec !== null ? ` expires ${l.expiresInSec}s` : ''}${l.strict && !l.ownerAlive ? ' (owner pid gone)' : ''}` : '')
       + (x.idleSec !== null ? `  idle ${x.idleSec}s` : '') + (x.hostRefs.length ? `  in use: ${x.hostRefs.join(',')}` : '')
       + (x.pendingShutdown ? '  shutdown pending' : '') + (x.note ? `  note: ${x.note}` : ''));

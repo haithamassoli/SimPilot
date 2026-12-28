@@ -80,6 +80,18 @@ test('new boots need gate, capacity and cooldown; non-boot options are unaffecte
   assert.deepEqual(grants(p), [[1, 'B', 'boot']]);
 });
 
+test('device kind: an iPad is only handed out on request, whatever its profile match', () => {
+  const live = { P: { state: 'Booted', kind: 'ipad' }, A: { state: 'Shutdown', kind: 'iphone' } };
+  const slots = [slot('P', MIN), slot('A', PUSH)];
+  assert.deepEqual(grants(plan([ticket(1, MIN)], slots, live)), [[1, 'A', 'switch-boot']]);          // not the warm exact iPad
+  assert.deepEqual(grants(plan([ticket(1, { ...PUSH, deviceKind: 'ipad' })], slots, live)), [[1, 'P', 'shutdown-switch-boot']]);
+  assert.deepEqual(grants(plan([ticket(1, { ...MIN, pinUdid: 'P' })], slots, live)), [[1, 'P', 'ready']]);
+  // the leased iPad does not hold up iPhone requests behind the one that waits for it
+  const p = plan([ticket(1, { ...MIN, deviceKind: 'ipad' }), ticket(2, MIN)], [slot('P', MIN, { state: 'reserved', phase: 'ready' }), slots[1]], live);
+  assert.deepEqual(grants(p), [[2, 'A', 'switch-boot']]);
+  assert.equal(p.blocked[1], 'no usable slot: P leased');
+});
+
 test('resource thresholds: first-simulator rule is configurable', () => {
   assert.equal(resources.thresholdCheck(cfg, 0, { level: 2, availPct: 30 }), null);
   assert.match(resources.thresholdCheck(cfg, 0, { level: 4, availPct: 60 }), /level 4/);
