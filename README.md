@@ -58,6 +58,13 @@ Create the pool once with a device type and runtime you already have (`xcrun sim
 for i in 1 2 3; do xcrun simctl create simpool-$i "iPhone 18 Pro" com.apple.CoreSimulator.SimRuntime.iOS-27-2; done
 ```
 
+To offer an iPad too, create one the same way and list it with the others. SimPilot reads the kind from `simctl`, and
+an iPad is only handed out to requests with `--device ipad`:
+
+```sh
+xcrun simctl create simpool-ipad "iPad Pro 13-inch (M5)" com.apple.CoreSimulator.SimRuntime.iOS-27-2
+```
+
 Then list them in `~/.config/simpilot/config.json` (only these UDIDs are ever touched):
 
 ```json
@@ -145,7 +152,7 @@ In APKSim 0.109.0 `MediaPlayer.getPlaybackParams()` returns null, so an app that
 | `conservative` | a broad built-in profile (default without `--project`, and the fallback for uncertain analysis) |
 
 Pick the narrowest task that covers the test. With `--project` and no task you get the project's `full` profile; without
-a project you get `conservative`. `--expand` widens one step (task → project full → full ∪ conservative).
+a project you get `conservative`. `--device ipad` leases an iPad instead of an iPhone. `--expand` widens one step (task → project full → full ∪ conservative).
 `--profile builtin:stock|builtin:conservative|builtin:minimal|<file.json>` forces a profile.
 
 ## How it works
@@ -214,7 +221,7 @@ once on the wider profile — only after it finished, never by changing a runnin
 
 ```
 simpilot acquire  [--project <dir>] [--task <t>] [--features a,b] [--expand] [--profile …] [--owner <name>]
-                  [--owner-pid <pid>] [--ttl <sec>] [--allow-superset] [--no-wait] [--max-wait <sec>] [--json]
+                  [--owner-pid <pid>] [--ttl <sec>] [--allow-superset] [--no-wait] [--max-wait <sec>] [--device iphone|ipad] [--json]
 simpilot heartbeat --token <t> [--ttl <sec>]
 simpilot release   --token <t> [--shutdown]
 simpilot run       [acquire options] [--validate --bundle <id>] [--retry-on-profile-failure] [--shutdown] -- <cmd…>

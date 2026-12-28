@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: minor versi
 
 ### Added
 
+- **iPads in the pool.** `--device ipad` on `acquire` and `run` leases an iPad. Without it a request only gets an
+  iPhone, so an iPad in the pool is never handed out by accident. `status` and `doctor` show the kind of each slot.
 - **APKSim in T3 Code (experimental).** `simpilot android run --t3 <app.apk>` shows an APKSim session in T3 Code's
   Devices panel. A loopback-only, token-protected bridge streams the screen at up to 30 fps from APKSim's raw frame feed,
   with screenshots as the fallback, and passes on taps, drags and text. The app can be relaunched and reinstalled

@@ -145,6 +145,10 @@ test('reconcile: idle shutdown respects idle time, uptime, attached runners, wai
   assert.match(runner.find(a => a.kind === 'skip').why, /agent-device-runner/);
   const warm = planReconcile(st([row('S1', { last_used_at: NOW - 900_000, profile_fp: 'fp' })], { tickets: [{ id: 1, pid: 1, state: 'waiting', polled_at: NOW, req: { fingerprint: 'fp' } }] }));
   assert.deepEqual(kinds(warm), []);
+  // ... but not for a request that cannot get this kind of device: it may be waiting for the capacity
+  const other = st([row('S1', { last_used_at: NOW - 900_000, profile_fp: 'fp' })], { tickets: [{ id: 1, pid: 1, state: 'waiting', polled_at: NOW, req: { fingerprint: 'fp' } }] });
+  other.live = { ...other.live, S1: { ...other.live.S1, kind: 'ipad' } };
+  assert.deepEqual(kinds(planReconcile(other)), [['shutdown', 'S1']]);
   assert.deepEqual(kinds(planReconcile(st([row('S1', { last_used_at: NOW - 900_000, booted_at: NOW - 30_000 })]))), []);   // min uptime
   assert.deepEqual(kinds(planReconcile(st([row('S1', { booted_at: null })]))), [['note-boot', 'S1']]);                      // booted outside SimPilot
   assert.deepEqual(kinds(planReconcile(st([row('S1', { pending_shutdown: 1 })]))), [['shutdown', 'S1']]);
