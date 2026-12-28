@@ -3,6 +3,15 @@
 All notable changes to SimPilot. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may change behavior).
 
+## [Unreleased]
+
+### Added
+
+- **APKSim in T3 Code (experimental).** `simpilot android run --t3 <app.apk>` shows an APKSim session in T3 Code's
+  Devices panel. A loopback-only, token-protected bridge streams the screen at up to 30 fps from APKSim's raw frame feed,
+  with screenshots as the fallback, and passes on taps, drags and text. The app can be relaunched and reinstalled
+  without closing the display.
+
 ## [0.2.1] — unreleased
 
 Hardening and release preparation. No new features.
