@@ -63,6 +63,9 @@ Hardening and release preparation. No new features.
   SQLite failed on Node 22/24 when recording findings. The transaction helper no longer needs
   `DatabaseSync.isTransaction` (Node ≥ 22.16), so the minimum is Node 22.13. Node 22's SQLite experimental warning is
   no longer printed on every command.
+- **Validation on other iOS runtimes.** `validate` looked up service names in the iOS 27.2 runtime whatever the
+  configuration said. Without that runtime the map was empty, and an app's calls into some disabled services went
+  unreported. It uses the configured `runtime` now.
 - Benchmark output is labelled GiB (it always was GiB, printed as "GB").
 
 ### Added
