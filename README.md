@@ -116,7 +116,7 @@ simpilot android run app-debug.apk          # foreground window, Ctrl-C closes t
 ```
 
 Pass a local APK you trust. SimPilot makes a temporary copy and removes the session's app data and cache when
-it exits. One managed Android session can run at a time. Launches return 75 while the host is under critical memory
+it exits. One `android run` session can run at a time. Launches return 75 while the host is under critical memory
 pressure, when memory readings are unavailable, or when another managed Android session holds the slot.
 An optional `--timeout <seconds>` is forwarded to APKSim, with a default of 60 seconds for `--smoke`.
 The iOS pool has its own capacity. APKSim sessions launched outside SimPilot are not counted.
@@ -138,6 +138,23 @@ ASCII text, relaunch and reinstall. The display streams APKSim's raw frames at u
 restarts. If the raw feed is unavailable it falls back to about 4 screenshots per second. `ffmpeg` decodes those and
 the first image. Agent Device cannot type non-ASCII text here; use `adb -s emulator-N shell "input text '...'"`.
 In APKSim 0.109.0 `MediaPlayer.getPlaybackParams()` returns null, so an app that reads the playback speed can crash.
+
+#### Kept devices
+
+`android run` deletes its session at the end. A kept device has a name and keeps its app data:
+
+```sh
+simpilot android add app-1 app-debug.apk    # create it; again with the same name: a new build, same data
+simpilot android start --t3 app-1           # run it until Ctrl-C or `adb -s emulator-N emu kill`
+simpilot android start --t3                 # run the first free one; exit 75 when all are running
+simpilot android list
+simpilot android remove app-1               # delete it and its data
+```
+
+Each device runs one app, and different devices can run at the same time. Without `--t3`, `start` is headless with an
+`emulator-N` adb serial. A running device cannot be updated or removed. A build installed with `adb install` lasts until
+the session ends; `add` changes the build the device starts with. T3 Code lists a device only while it runs. Devices
+are stored in `~/.local/share/simpilot/android` (`SIMPILOT_ANDROID_DIR` overrides it; the path must not contain spaces).
 
 ### Tasks
 
