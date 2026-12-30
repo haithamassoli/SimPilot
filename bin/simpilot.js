@@ -46,6 +46,7 @@ Android (optional APKSim backend)
   simpilot android doctor [--json]
   simpilot android compat [--json] <app.apk>
   simpilot android run [--smoke | --t3] [--timeout <sec>] <app.apk>
+  simpilot android add <name> <app.apk> | start [--t3] [--timeout <sec>] [<name>] | list [--json] | remove <name>
 
 Profiles
   simpilot profile features | analyze <dir> | generate <dir>… | list | show <dir|id>

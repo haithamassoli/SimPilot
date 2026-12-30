@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: minor versi
 
 ### Added
 
+- **Kept Android devices (experimental).** `simpilot android add <name> <app.apk>` creates an APKSim device that keeps its
+  app data between sessions, and gives an existing one a new build. `android start [--t3] [<name>]` runs it, or the
+  first free one, so two agents can each have a device. T3 Code shows it by its name. `android list` and
+  `android remove` complete the set. Only `remove` deletes a device.
 - **iPads in the pool.** `--device ipad` on `acquire` and `run` leases an iPad. Without it a request only gets an
   iPhone, so an iPad in the pool is never handed out by accident. `status` and `doctor` show the kind of each slot.
 - **APKSim in T3 Code (experimental).** `simpilot android run --t3 <app.apk>` shows an APKSim session in T3 Code's

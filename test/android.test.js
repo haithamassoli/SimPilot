@@ -40,6 +40,7 @@ function fixture(t) {
   `, { mode: 0o755 });
   const env = {
     ...process.env, SIMPILOT_APKSIM: binary, SIMPILOT_DB: path.join(dir, 'state.db'),
+    SIMPILOT_ANDROID_DIR: path.join(dir, 'devices'),
     SIMPILOT_FAKE_PRESSURE: '{"level":1,"availPct":60}', APKSIM_NOCACHE: 'caller-setting',
   };
   const cmd = (args, extraEnv) => spawnSync(process.execPath, [cli, 'android', ...args], {
@@ -147,4 +148,51 @@ test('Android --t3 registers the display with the hub and lets the app be relaun
   assert.deepEqual(await closed, [143, null]);
   assert.equal(fs.existsSync(state), false);
   assert.deepEqual(fs.readdirSync(running), []);
+});
+
+test('Android devices keep their data between sessions until they are removed', { skip: !appleSilicon, timeout: 25000 }, async t => {
+  const { apk, cmd, dir, env } = fixture(t);
+  const list = () => JSON.parse(cmd(['list', '--json']).stdout);
+  assert.equal(cmd(['start']).status, 2, 'no device yet');
+  assert.equal(cmd(['add', '../escape', apk]).status, 2);
+  assert.equal(cmd(['remove', '..']).status, 2);
+  for (const name of ['one', 'two']) assert.equal(cmd(['add', name, apk]).status, 0);
+  assert.deepEqual(list().map(d => [d.name, d.running]), [['one', false], ['two', false]]);
+
+  const start = async (...args) => {
+    const child = spawn(process.execPath, [cli, 'android', 'start', ...args], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+    const closed = once(child, 'close');
+    t.after(() => { if (child.exitCode === null && !child.signalCode) child.kill('SIGTERM'); });
+    let output = '';
+    for await (const chunk of child.stdout) {
+      output += chunk;
+      if (output.includes('emulator-5554')) break;
+    }
+    return { ...JSON.parse(output.split('\n')[0]), stop: () => { child.kill('SIGTERM'); return closed; } };
+  };
+  const one = await start();
+  assert.equal(one.state, path.join(dir, 'devices', 'one', 'home'));
+  assert.equal(one.args[one.args.indexOf('--avd') + 1], 'one');
+  assert.ok(!one.state.includes(' '), 'APKSim control commands split at spaces');
+  fs.writeFileSync(path.join(one.state, 'saved'), 'app data');
+  const two = await start();
+  assert.equal(two.state, path.join(dir, 'devices', 'two', 'home'), 'a start without a name takes the next free device');
+
+  for (const args of [['start'], ['start', 'one'], ['add', 'one', apk], ['remove', 'one']]) {
+    const busy = cmd(args);
+    assert.equal(busy.status, 75, busy.stderr);
+  }
+  assert.deepEqual(list().map(d => [d.running, d.serial]), [[true, 'emulator-5554'], [true, 'emulator-5554']],
+    'a refused command leaves the running session alone');
+
+  await Promise.all([one.stop(), two.stop()]);
+  assert.deepEqual(list().map(d => [d.running, d.serial]), [[false, null], [false, null]]);
+  assert.equal(cmd(['add', 'one', apk]).status, 0);
+  const again = await start('one');
+  assert.equal(fs.readFileSync(path.join(again.state, 'saved'), 'utf8'), 'app data', 'a new build keeps the data');
+  await again.stop();
+
+  assert.equal(cmd(['remove', 'one']).status, 0);
+  assert.equal(fs.existsSync(path.join(dir, 'devices', 'one')), false);
+  assert.deepEqual(list().map(d => d.name), ['two']);
 });
